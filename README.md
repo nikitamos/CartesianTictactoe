@@ -15,6 +15,6 @@ or alternatively follow the link printed to the console.
 
 | Service          | HTTP                   | HTTPS                   |
 |------------------|------------------------|-------------------------|
-| Aspire Dashboard | http://localhost:15095 | https://localhost:17198 |
-| Client           | http://localhost:5800  | https://localhost:6767  |
-| Server           | http://localhost:5133  | https://localhost:7110  |
+| Aspire Dashboard | http://localhost:15100 | https://localhost:17100 |
+| Client           | http://localhost:5880  | https://localhost:7880  |
+| Server           | http://localhost:5110  | https://localhost:7110  |

@@ -1,6 +1,8 @@
 @page "/chat"
 @using Microsoft.AspNetCore.SignalR.Client
+@using Microsoft.Extensions.Options
 @inject NavigationManager Navigation
+@inject IOptions<ServerConfig> Server
 @implements IAsyncDisposable
 
 <PageTitle>Chat</PageTitle>
@@ -37,7 +39,7 @@
     protected override async Task OnInitializedAsync()
     {
         hubConnection = new HubConnectionBuilder()
-            .WithUrl(Navigation.ToAbsoluteUri("/chathub"))
+            .WithUrl(Server.Value.BaseUrl + "/chat")
             .Build();
 
         hubConnection.On<string, string>("ReceiveMessage", (user, message) =>

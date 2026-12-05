@@ -12,11 +12,23 @@ builder.Services.AddResponseCompression(opts =>
         ["application/octet-stream"]);
 });
 
+const string FRONTEND_CORS_POLICY = "AllowFrontend";
+builder.Services.AddCors(
+    opts => opts.AddPolicy(FRONTEND_CORS_POLICY,
+        configurePolicy: policy =>
+        {
+            policy.FromConfiguration(builder.Configuration, "services:client:http:0", "services:client:https:0")
+                .AllowAnyMethod()
+                .AllowAnyHeader();
+        }
+    )
+);
+
 var app = builder.Build();
 
-app.MapDefaultEndpoints();
-
 app.UseResponseCompression();
+app.UseRouting();
+app.UseCors(FRONTEND_CORS_POLICY);
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -30,5 +42,6 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapHub<ChatHub>("/chat");
+app.MapDefaultEndpoints();
 
 app.Run();
