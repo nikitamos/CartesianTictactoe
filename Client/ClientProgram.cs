@@ -1,10 +1,10 @@
-using Microsoft.AspNetCore.Components.Web;
-using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Client;
 using Contracts;
-using TypedSignalR.Client;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.AspNetCore.SignalR.Client;
 using System.Diagnostics.CodeAnalysis;
+using TypedSignalR.Client;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.Services.AddOptions<ServerConfig>().BindConfiguration("Server");

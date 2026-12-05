@@ -48,5 +48,5 @@ static class ServiceCollectionExtensions
             return services;
         }
     }
-    
+
 }
