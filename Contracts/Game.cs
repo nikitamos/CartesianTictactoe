@@ -6,6 +6,7 @@ namespace Contracts;
 public record ErrorMessage(string Message);
 public record struct Result<TOk>(
     TOk? Data, ErrorMessage? ErrorMessage)
+    where TOk : class
 {
     public bool Success => Data is not null;
     public TOk Unwrap() => Data ?? throw new InvalidOperationException("Response does not contain valid data");
@@ -14,6 +15,15 @@ public record struct Result<TOk>(
 
 public record struct Result(ErrorMessage? ErrorMessage)
 {
+    public static Result<TOk> Ok<TOk>(TOk value) where TOk : class
+    => new Result<TOk>(value, null);
+    public static Result Ok() => new Result(null);
+    public static Result<TOk> Err<TOk>(ErrorMessage error) where TOk : class
+        => new Result<TOk>(null, error);
+    public static Result Err(ErrorMessage error)
+        => new Result(error);
+
+
     public bool Success => ErrorMessage is null;
     public void Unwrap() {
         if (ErrorMessage is not null)
@@ -35,7 +45,7 @@ public record struct FieldCell(
 
 public record Move(Symbol Symbol, FieldCell Cell, GameCode Game);
 
-public record struct GameCode(string? InviteCode, Guid GameId);
+public record GameCode(string? InviteCode, Guid GameId);
 
 [Hub("/Game/Lobby")]
 public interface IGameHub
