@@ -5,4 +5,5 @@
     <Project Path="ServiceDefaults/MpadGame.ServiceDefaults.csproj" />
   </Folder>
   <Project Path="AppHost/AppHost.csproj" />
+  <Project Path="Contracts/Contracts.csproj" />
 </Solution>

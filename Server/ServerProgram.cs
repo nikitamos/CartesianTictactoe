@@ -1,4 +1,6 @@
+using Contracts;
 using Microsoft.AspNetCore.ResponseCompression;
+using Server;
 using Server.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -41,7 +43,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAuthorization();
 
-app.MapHub<ChatHub>("/chat");
+app.MapHub<IChatHub, ChatHub>();
 app.MapDefaultEndpoints();
 
 app.Run();

@@ -1,9 +1,12 @@
 @page "/chat"
+@using Contracts
 @using Microsoft.AspNetCore.SignalR.Client
-@using Microsoft.Extensions.Options
-@inject NavigationManager Navigation
-@inject IOptions<ServerConfig> Server
-@implements IAsyncDisposable
+@using TypedSignalR.Client
+
+@inject HubConnectionPair<IChatHub> Connection
+
+@implements IDisposable
+@implements IChatClient
 
 <PageTitle>Chat</PageTitle>
 
@@ -31,43 +34,35 @@
 </ul>
 
 @code {
-    private HubConnection? hubConnection;
     private List<string> messages = [];
     private string? userInput;
     private string? messageInput;
+    IDisposable? handler;
 
     protected override async Task OnInitializedAsync()
     {
-        hubConnection = new HubConnectionBuilder()
-            .WithUrl(Server.Value.BaseUrl + "/chat")
-            .Build();
-
-        hubConnection.On<string, string>("ReceiveMessage", (user, message) =>
-        {
-            var encodedMsg = $"{user}: {message}";
-            messages.Add(encodedMsg);
-            InvokeAsync(StateHasChanged);
-        });
-
-        await hubConnection.StartAsync();
+        handler = Connection.Connection.Register<IChatClient>(this);
+        await Connection.Connection.StartAsync();
     }
 
     private async Task Send()
     {
-        if (hubConnection is not null)
-        {
-            await hubConnection.SendAsync("SendMessage", userInput, messageInput);
-        }
+        await Connection.Hub.SendMessage(userInput ?? "", messageInput ?? "");
     }
 
     public bool IsConnected =>
-        hubConnection?.State == HubConnectionState.Connected;
+        Connection.Connection?.State == HubConnectionState.Connected;
 
-    public async ValueTask DisposeAsync()
+    public void Dispose()
     {
-        if (hubConnection is not null)
-        {
-            await hubConnection.DisposeAsync();
-        }
+        handler?.Dispose();
+    }
+
+    public Task ReceiveMessage(string user, string message)
+    {
+        var encodedMsg = $"{user}: {message}";
+        messages.Add(encodedMsg);
+        InvokeAsync(StateHasChanged);
+        return Task.CompletedTask;
     }
 }
