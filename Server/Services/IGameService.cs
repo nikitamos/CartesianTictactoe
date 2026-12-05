@@ -1,11 +1,15 @@
 using Contracts;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Server.Services;
 
 public interface IGameService
 {
-    public GameCode CreateGame(string? withJoinedUser);
-    public GameCode? GameCodeByInvitation(string invitationCode);
-    public IGame GetGame(Guid game);
-    public IGame JoinGame(Guid game, string userId);
+    bool CreateOrJoinGame(string userId, [NotNullWhen(false)] out IGame? game);
+    GameCode CreateGameWithInvitation(string userId);
+    GameCode? GameCodeByInvitation(string invitationCode);
+    void Leave(string userId, GameCode game);
+    IGame JoinByInvitation(string invitationCode, string userId);
+    IGame GetGame(GameCode game);
+    IGame JoinGame(GameCode game, string userId);
 }

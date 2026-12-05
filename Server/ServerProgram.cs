@@ -2,11 +2,13 @@ using Contracts;
 using Microsoft.AspNetCore.ResponseCompression;
 using Server;
 using Server.Hubs;
+using Server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
+builder.Services.AddSingleton<IGameService, GameService>();
 builder.Services.AddSignalR();
 builder.Services.AddResponseCompression(opts => {
     opts.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
@@ -41,6 +43,7 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapHub<IChatHub, ChatHub>();
+app.MapHub<IGameHub, GameHub>();
 app.MapDefaultEndpoints();
 
 app.Run();

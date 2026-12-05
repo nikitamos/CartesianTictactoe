@@ -1,29 +1,92 @@
 using Contracts;
 using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography;
 
 namespace Server.Services;
 
 public class GameService : IGameService
 {
-    Dictionary<GameCode, GameState> _games = [];
-    public GameCode CreateGame(string? withJoinedUser)
+    Dictionary<GameCode, Game> _games = [];
+    Dictionary<string, GameCode> _invitations = [];
+    Queue<Game> _pendingMatches = [];
+    public IGame CreateGame(string withJoinedUser)
     {
-        throw new NotImplementedException();
+        var code = new GameCode(null, Guid.NewGuid());
+        var res = Game.CreateRandom(withJoinedUser, code).Item1;
+        _games.Add(code, res);
+        return res;
+    }
+
+    public bool CreateOrJoinGame(string user, [NotNullWhen(false)] out IGame? outGame)
+    {
+        if (_pendingMatches.TryDequeue(out var game)) {
+            try {
+                game.JoinConnection(user);
+                outGame = game;
+            } catch (Exception) {
+                _pendingMatches.Enqueue(game);
+                outGame = null;
+            }
+            return true;
+        }
+        outGame = CreateGame(user);
+        return false;
+    }
+
+    GameCode CreateInvitationCode()
+    {
+        const string CODE_SYMBOLS = "0987654321ABCDEF";
+        var guid = Guid.NewGuid();
+
+        while (true) {
+            var code = RandomNumberGenerator.GetString(CODE_SYMBOLS, 4);
+            var gameCode = new GameCode(code, guid);
+            if (_invitations.TryAdd(code, gameCode)) {
+                return gameCode;
+            }
+        }
     }
 
     public GameCode? GameCodeByInvitation(string invitationCode)
     {
-        throw new NotImplementedException();
+        if (_invitations.Remove(invitationCode.ToUpper(), out var code)) {
+            return code;
+        }
+        return null;
     }
 
-    public IGame GetGame(Guid game)
+    public IGame JoinByInvitation(string invitationCode, string connection)
     {
-        throw new NotImplementedException();
+        var code = GameCodeByInvitation(invitationCode) ?? throw new ArgumentException();
+        var game = _games[code];
+        game.JoinConnection(connection);
+        return game;
     }
 
-    public IGame JoinGame(Guid game, string userId)
+    public IGame GetGame(GameCode code)
+        => _games[code];
+
+    public IGame JoinGame(GameCode code, string connection)
     {
-        throw new NotImplementedException();
+        var game = _games[code];
+        game.JoinConnection(connection);
+        return game;
+    }
+
+    public GameCode CreateGameWithInvitation(string userId)
+    {
+        var code = CreateInvitationCode();
+        _games.Add(code, Game.CreateRandom(userId, code).Item1);
+        return code;
+    }
+
+    public void Leave(string userId, GameCode code)
+    {
+        var game = _games[code];
+        game.Leave(userId);
+        if (game.CanRemove()) {
+            _games.Remove(code);
+        }
     }
 
     private abstract record GameChange
@@ -33,23 +96,61 @@ public class GameService : IGameService
         public sealed record PlayerLeft(Symbol PlayerSymbol) : GameChange { }
     }
 
-    private class Game : IGame
+    class Game : IGame
     {
         private string? _noughts;
         private string? _crosses;
         private GameState _state;
+        public GameCode Code { get; }
 
         public string NoughtsConnection { get => _noughts ?? throw new InvalidOperationException(); private set => _noughts = value; }
         public string CrossesConnection { get => _crosses ?? throw new InvalidOperationException(); private set => _noughts = value; }
-        public Game(string connection)
+
+        public Game(string connection, bool noughts, GameCode code)
         {
-            if (Random.Shared.Next(2) == 1) {
+            if (noughts) {
                 _state = new GameState.NoughtsJoined(connection);
                 NoughtsConnection = connection;
             } else {
                 _state = new GameState.CrossesJoined(connection);
                 CrossesConnection = connection;
             }
+            Code = code;
+        }
+
+
+        public void Leave(string userId)
+        {
+            if (userId == _noughts) {
+                _state = _state.Dispatch(new GameChange.PlayerLeft(Symbol.NOUGHT));
+                _noughts = null;
+            } else {
+                _state = _state.Dispatch(new GameChange.PlayerLeft(Symbol.CROSS));
+                _crosses = null;
+            }
+        }
+
+        public bool CanRemove() => _noughts == null && _crosses == null;
+
+        public void JoinConnection(string connection)
+        {
+            _noughts ??= connection;
+            _crosses ??= connection;
+            _state = _state.Dispatch(new GameChange.PlayerJoined(connection));
+        }
+
+        public static (Game, Symbol) CreateRandom(string connection, GameCode code)
+        {
+            bool noughts = Random.Shared.Next(2) == 1;
+            return (new Game(connection, noughts, code), noughts ? Symbol.NOUGHT : Symbol.CROSS);
+        }
+
+        public bool Move(Symbol symbol, FieldCell cell, string client)
+        {
+            if (symbol == Symbol.NOUGHT && client == _noughts || symbol == Symbol.CROSS && client == _crosses) {
+                _state = _state.Dispatch(new GameChange.PlayerMove(symbol, cell));
+            }
+            return false;
         }
 
     }
@@ -59,7 +160,7 @@ public class GameService : IGameService
         [DoesNotReturn]
         protected void Forbidden(string reason = "")
         {
-            throw new ArgumentException(reason != "" ? reason : "forbidden translation");
+            throw new ArgumentException(reason != "" ? reason : "forbidden state change");
         }
 
         public abstract GameState Dispatch(GameChange change);
