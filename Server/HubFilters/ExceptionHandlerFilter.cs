@@ -4,7 +4,7 @@ using Server.Exceptions;
 
 namespace Server.HubFilters;
 
-public class ExceptionHandlerFilter(ILogger<LoggingFilter> logger) : IHubFilter
+public class ExceptionHandlerFilter : IHubFilter
 {
     public async ValueTask<object?> InvokeMethodAsync(
             HubInvocationContext invocationContext,

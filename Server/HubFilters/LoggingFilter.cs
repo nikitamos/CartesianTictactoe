@@ -11,14 +11,18 @@ public class LoggingFilter(ILogger<LoggingFilter> logger) : IHubFilter
             HubInvocationContext invocationContext,
             Func<HubInvocationContext, ValueTask<object?>> next)
     {
-        logger.Log(Level, "SignalR called {hub}.{method}", invocationContext.Hub.GetType(), invocationContext.HubMethodName);
+        var hubName = invocationContext.Hub.GetType();
+        var methodName = invocationContext.HubMethodName;
+        logger.Log(Level, "SignalR {hub}/{method} start processing", hubName, methodName);
         try {
             var res = await next(invocationContext);
-            logger.Log(Level, "SignalR succeed {hub}.{method}", invocationContext.Hub.GetType(), invocationContext.HubMethodName);
+            logger.Log(Level, "SignalR {hub}/{method} success", hubName, methodName);
             return res;
         } catch (Exception ex) {
             if (ex is not AppServerException) {
-                logger.Log(ExceptionLevel, ex, "Exception while calling {hub}.{method}", invocationContext.Hub.GetType(), invocationContext.HubMethodName);
+                logger.Log(ExceptionLevel, ex, "SignalR {hub}/{method} exception", hubName, methodName);
+            } else {
+                logger.Log(Level, "SignalR {hub}/{method} application error", hubName, methodName);
             }
             throw;
         }

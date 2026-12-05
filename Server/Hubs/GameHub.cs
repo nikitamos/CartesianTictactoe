@@ -1,6 +1,7 @@
 using Contracts;
 using Microsoft.AspNetCore.SignalR;
 using Server.Services;
+using System.ComponentModel.DataAnnotations;
 
 namespace Server.Hubs;
 
@@ -60,7 +61,9 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
 
     public async Task<Result> Move(Move move)
     {
-        // TODO: verify that move is valid
+        if (int.Min(move.Cell.Y, move.Cell.X) < 0 || int.Max(move.Cell.X, move.Cell.Y) > 8) {
+            return Result.Err(new ErrorMessage("Invalid move"));
+        }
         IGame? game = gameService.GetGame(move.Game);
         if (game.Move(move.Symbol, move.Cell, Context.ConnectionId)) {
             await Opponent(game, move.Symbol).OpponentMoved(move);
