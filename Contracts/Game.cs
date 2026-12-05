@@ -39,8 +39,8 @@ public enum Symbol
 }
 
 public record struct FieldCell(
-    [Range(0, 9)] int X,
-    [Range(0, 9)] int Y
+    [property: Range(0, 8)] int X,
+    [property: Range(0, 8)] int Y
 );
 
 public record Move(Symbol Symbol, FieldCell Cell, GameCode Game);
