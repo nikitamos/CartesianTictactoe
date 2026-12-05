@@ -1,5 +1,8 @@
 <Solution>
   <Project Path="Client/Client.csproj" />
   <Project Path="Server/Server.csproj" />
+  <Folder Name="/ServiceDefaults/">
+    <Project Path="ServiceDefaults/MpadGame.ServiceDefaults.csproj" />
+  </Folder>
   <Project Path="AppHost/AppHost.csproj" />
 </Solution>

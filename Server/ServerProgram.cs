@@ -3,6 +3,8 @@ using Server.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 builder.Services.AddSignalR();
 builder.Services.AddResponseCompression(opts =>
 {
@@ -11,6 +13,9 @@ builder.Services.AddResponseCompression(opts =>
 });
 
 var app = builder.Build();
+
+app.MapDefaultEndpoints();
+
 app.UseResponseCompression();
 
 // Configure the HTTP request pipeline.

@@ -8,10 +8,13 @@ The command
 aspire run
 ```
 will start the Aspire dashboard, client and server.
-Aspire starts at a random port which will be printed to the console.
 The addresses of other local services are given in the table below.
+The Aspire Dashboard is protected by secret token, which will be printed to
+the console each time it is stated. You should use this token to login
+or alternatively follow the link printed to the console.
 
-| Service          | HTTP                   | HTTPS                  |
-|------------------|------------------------|------------------------|
-| Client           | https://localhost:5800 | https://localhost:6767 |
-| Server           | https://localhost:5133 | https://localhost:7110 |
+| Service          | HTTP                   | HTTPS                   |
+|------------------|------------------------|-------------------------|
+| Aspire Dashboard | http://localhost:15095 | https://localhost:17198 |
+| Client           | http://localhost:5800  | https://localhost:6767  |
+| Server           | http://localhost:5133  | https://localhost:7110  |
