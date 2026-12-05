@@ -49,11 +49,6 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
     public async Task<Result<GameCode>> JoinByInvitationCode(string invitationCode)
     {
         var game = gameService.JoinByInvitation(invitationCode, Context.ConnectionId);
-        // var code = gameService.GameCodeByInvitation(invitationCode);
-        // if (code is null) {
-        //     return Result.Err<GameCode>(new ErrorMessage(""));
-        // }
-        // var game = gameService.JoinGame(code.GameId, Context.ConnectionId);
         return await StartGame(game);
     }
 
@@ -75,6 +70,12 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
             return Result.Err(new ErrorMessage("You can not perform this move"));
         }
     }
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        logger.LogDebug("disconnected");
+        return base.OnDisconnectedAsync(exception);
+    }
+
 
     IGameClient Cross(IGame game) => Clients.Client(game.CrossesConnection);
     IGameClient Nought(IGame game) => Clients.Client(game.NoughtsConnection);

@@ -1,7 +1,11 @@
 using Contracts;
+using Server.Exceptions;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
+using static Server.Exceptions.AppError;
+
+// using GameImpl = GameLogic.Game;
 
 namespace Server.Services;
 
@@ -64,7 +68,7 @@ public class GameService : IGameService
 
     public IGame JoinByInvitation(string invitationCode, string connection)
     {
-        var code = GameCodeByInvitation(invitationCode) ?? throw new ArgumentException();
+        var code = GameCodeByInvitation(invitationCode) ?? throw new AccessViolation(AccessViolation.Kind.InvalidInvitationCode);
         var game = _games[code];
         game.JoinConnection(connection);
         return game;
@@ -105,6 +109,7 @@ public class GameService : IGameService
 
     public class Game : IGame
     {
+        // TODO: get rid of data duplication
         private string? _noughts;
         private string? _crosses;
         private Lock _lock = new();
@@ -169,7 +174,7 @@ public class GameService : IGameService
                     _state = _state.Dispatch(new GameChange.PlayerMove(symbol, cell));
                     return true;
                 }
-                return false;
+                throw new AccessViolation(AccessViolation.Kind.MoveImpersonation);
             }
         }
 
@@ -180,7 +185,13 @@ public class GameService : IGameService
         [DoesNotReturn]
         protected void Forbidden(string reason = "")
         {
-            throw new ArgumentException(reason != "" ? reason : "forbidden state change");
+            throw new GameLogicViolation(GameLogicViolation.Kind.Unknown, reason != "" ? reason : "forbidden state change");
+        }
+
+        [DoesNotReturn]
+        protected void Forbidden(GameLogicViolation.Kind kind)
+        {
+            throw new GameLogicViolation(kind);
         }
 
         public abstract GameState Dispatch(GameChange change);
@@ -194,16 +205,16 @@ public class GameService : IGameService
                         if (newConnection != NoughtsConnection) {
                             return new Playing.CrossesMove(NoughtsConnection, newConnection);
                         }
-                        Forbidden("");
+                        Forbidden(GameLogicViolation.Kind.DuplicateJoinAttempt);
                         break;
                     case GameChange.PlayerMove pm:
-                        Forbidden();
+                        Forbidden(GameLogicViolation.Kind.NoOpponent);
                         break;
                     case GameChange.PlayerLeft pl:
-                        Forbidden();
+                        Forbidden("can't leave");
                         break;
                 }
-                Forbidden("Invalid state");
+                Forbidden(GameLogicViolation.Kind.Unknown);
                 return null!;
             }
         }
@@ -216,13 +227,13 @@ public class GameService : IGameService
                         if (newConnection != CrossesConnection) {
                             return new Playing.CrossesMove(newConnection, CrossesConnection);
                         }
-                        Forbidden("Attempt to join twice");
+                        Forbidden(GameLogicViolation.Kind.DuplicateJoinAttempt);
                         break;
                     case GameChange.PlayerMove pm:
-                        Forbidden();
+                        Forbidden(GameLogicViolation.Kind.NoOpponent);
                         break;
                     case GameChange.PlayerLeft pl:
-                        Forbidden();
+                        Forbidden("can't leave");
                         break;
                 }
                 Forbidden("Invalid state");
@@ -238,11 +249,11 @@ public class GameService : IGameService
                 {
                     switch (change) {
                         case GameChange.PlayerJoined:
-                            Forbidden("Game is already in progress");
+                            Forbidden(GameLogicViolation.Kind.MidgameJoin);
                             break;
                         case GameChange.PlayerMove(var symbol, (var x, var y)):
                             if (symbol != Symbol.NOUGHT) {
-                                Forbidden("It's noughts' turn");
+                                Forbidden(GameLogicViolation.Kind.OpponentsTurnNought);
                             }
                             // TODO perform actual move
                             return new CrossesMove(NoughtsConnection, CrossesConnection);
@@ -259,11 +270,11 @@ public class GameService : IGameService
                 {
                     switch (change) {
                         case GameChange.PlayerJoined:
-                            Forbidden("Game is already in progress");
+                            Forbidden(GameLogicViolation.Kind.MidgameJoin);
                             break;
                         case GameChange.PlayerMove(var symbol, (var x, var y)):
                             if (symbol != Symbol.CROSS) {
-                                Forbidden("It's crosses' turn");
+                                Forbidden(GameLogicViolation.Kind.OpponentsTurnNought);
                             }
                             // TODO perform actual move
                             // If game is finished, return finished
@@ -281,7 +292,7 @@ public class GameService : IGameService
             public override GameState Dispatch(GameChange change)
             {
                 if (change is not GameChange.PlayerLeft) {
-                    Forbidden("The game is finished.");
+                    Forbidden(GameLogicViolation.Kind.GameOver);
                 }
                 return this;
             }
