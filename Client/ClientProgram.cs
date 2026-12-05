@@ -14,6 +14,7 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 // builder.Services.AddSignalR();
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddSignalRHubProxy(c => c.CreateHubProxy<IChatHub>());
+builder.Services.AddSignalRHubProxy(c => c.CreateHubProxy<IGameHub>());
 
 await builder.Build().RunAsync();
 
@@ -25,5 +26,6 @@ await builder.Build().RunAsync();
 static void GenerateClientsHelper(HubConnection conn)
 {
     conn.Register<IChatClient>(null);
+    conn.Register<IGameClient>(null);
 }
 #pragma warning restore
