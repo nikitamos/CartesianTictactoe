@@ -59,7 +59,6 @@ public abstract record AppError
 [Serializable]
 public class AppServerException : System.Exception
 {
-    AppError? Error { get; set; }
-    public AppServerException(AppError appError, Exception? inner=null): base(appError.ToResult().UnwrapErr().Message, inner) { Error = appError; }
-    public AppServerException(string message, Exception? inner=null) : base(message, inner) { }
+    public AppError Error { get; private set; }
+    public AppServerException(AppError appError, Exception? inner = null) : base(appError.ToResult().UnwrapErr().Message, inner) { Error = appError; }
 }

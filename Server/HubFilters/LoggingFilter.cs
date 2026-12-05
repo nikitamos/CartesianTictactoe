@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
+using Server.Exceptions;
 
-namespace Server;
+namespace Server.HubFilters;
 
 public class LoggingFilter(ILogger<LoggingFilter> logger) : IHubFilter
 {
@@ -16,8 +17,9 @@ public class LoggingFilter(ILogger<LoggingFilter> logger) : IHubFilter
             logger.Log(Level, "SignalR succeed {hub}.{method}", invocationContext.Hub.GetType(), invocationContext.HubMethodName);
             return res;
         } catch (Exception ex) {
-            Console.WriteLine($"Exception calling '{invocationContext.HubMethodName}': {ex}");
-            logger.Log(ExceptionLevel, ex, "Exception while calling {hub}.{method}", invocationContext.Hub.GetType(), invocationContext.HubMethodName);
+            if (ex is not AppServerException) {
+                logger.Log(ExceptionLevel, ex, "Exception while calling {hub}.{method}", invocationContext.Hub.GetType(), invocationContext.HubMethodName);
+            }
             throw;
         }
     }
