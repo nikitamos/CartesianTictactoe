@@ -89,4 +89,9 @@ public interface IGameClient
     /// If the game is not finished, then client's turn starts.
     /// </summary>
     Task OpponentMoved(Move move);
+
+    /// <summary>
+    /// Notifies the client that the opponent has left the game
+    /// </summary>
+    Task OpponentLeft(GameCode code);
 }
