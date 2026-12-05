@@ -71,9 +71,9 @@ public interface IGameClient
 {
     /// <summary>
     /// Notifies the client that the opponent has joined the game
-    /// and it has started
+    /// and it has started.
     /// </summary>
-    Task GameCreated(GameCode code);
+    Task GameCreated(GameCode code, Symbol ownSymbol);
     /// <summary>
     /// Notifies the client that the opponent has performed move.
     /// If the game is not finished, then client's turn starts.
