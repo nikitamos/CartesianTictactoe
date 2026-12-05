@@ -1,0 +1,193 @@
+@page "/game"
+@using Contracts
+@using GameLogic
+@using Microsoft.AspNetCore.SignalR.Client
+@using TypedSignalR.Client
+@using System.Reflection
+
+@inject HubConnectionPair<IGameHub> Connection
+
+@implements IDisposable
+@implements IGameClient
+
+<div class="game-container">
+    <div class="header-section">
+        <h1>Super Tic-Tac-Toe</h1>
+        @if (inGame)
+        {
+            <p>Game ID: @gameCode?.GameId</p>
+            <p>Your Symbol: <strong>@mySymbol</strong></p>
+            <p>Status: @statusMessage</p>
+        }
+    </div>
+
+    @if (!inGame)
+    {
+        <div class="lobby-container">
+            <div class="action-buttons">
+                <button class="btn-primary" @onclick="FindMatch">Find Random Match</button>
+                <button class="btn-secondary" @onclick="CreateGame">Create New Game</button>
+            </div>
+
+            <div class="join-section">
+                <input @bind="joinCode" placeholder="Enter Invitation Code" />
+                <button class="btn-join" @onclick="JoinGame">Join Game</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="game-board-container">
+            <div class="grid-9x9">
+                @for (int x = 0; x < 9; x++)
+                {
+                    for (int y = 0; y < 9; y++)
+                    {
+                        int row = x;
+                        int col = y;
+
+                        <div class="cell" 
+                             @onclick="() => HandleClick(row, col)">
+                            @GetCellValue(row, col)
+                        </div>
+                    }
+                }
+            </div>
+            
+            @if (isGameOver)
+            {
+                <div class="winner-announcement">
+                    <span>@winner Wins!</span>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<style>
+    .game-container { max-width: 600px; margin: 0 auto; text-align: center; }
+    .grid-9x9 {
+        display: grid;
+        grid-template-columns: repeat(9, 50px);
+        grid-template-rows: repeat(9, 50px);
+        gap: 2px;
+        border: 5px solid #333;
+        margin: 20px auto;
+        width: fit-content;
+    }
+    .cell {
+        width: 50px;
+        height: 50px;
+        border: 1px solid #ccc;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        cursor: pointer;
+        background-color: #fff;
+    }
+    .cell:hover { background-color: #f0f0f0; }
+
+    .winner-announcement {
+        font-size: 2rem;
+        color: green;
+        font-weight: bold;
+    }
+    .btn-primary, .btn-secondary, .btn-join {
+        padding: 10px 20px;
+        margin: 5px;
+        cursor: pointer;
+    }
+</style>
+
+@code {
+    private string? joinCode = "";
+    private GameCode? gameCode;
+    private bool inGame = false;
+    private bool isGameOver = false;
+    private string winner;
+    private bool isMyTurn = false;
+    
+    private GameState game = new GameState();
+    
+    private Symbol mySymbol;
+    private string statusMessage = "Waiting for opponent...";
+
+    IDisposable? handler;
+
+    protected override async Task OnInitializedAsync(){
+        handler = Connection.Connection.Register<IGameClient>(this);
+        await Connection.Connection.StartAsync();
+    }
+
+    private async Task FindMatch() => await Connection.Hub.FindMatch();
+    private async Task CreateGame() => await Connection.Hub.CreateGame();
+    private async Task JoinGame() => await Connection.Hub.JoinByInvitationCode(joinCode!);
+
+    public Task GameCreated(GameCode code, Symbol ownSymbol){
+        gameCode = code;
+        mySymbol = ownSymbol;
+        inGame = true;
+        isMyTurn = ownSymbol == Symbol.CROSS;
+        game.SetTurn(isMyTurn ? (uint)1 : (uint)2);
+        statusMessage = "Game Started! Your turn.";
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    public Task OpponentMoved(Move move){
+        UpdateLocalGrid(move.Cell.X, move.Cell.Y);
+        
+        isMyTurn = true;
+        statusMessage = "Your turn.";
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    public Task OpponentLeft(GameCode code){
+        statusMessage = "Opponent left the game.";
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task HandleClick(int x, int y){
+        if (!isMyTurn || isGameOver || game.WhoControlsCell((uint)x, (uint)y) != 0) return;
+
+        var move = new Move(
+            mySymbol == Symbol.CROSS ? Symbol.CROSS : Symbol.NOUGHT,
+            new FieldCell(x, y),
+            gameCode!
+        );
+
+        if (!UpdateLocalGrid(x, y)) return;
+
+        var result = await Connection.Hub.Move(move);
+
+        if (result.Success){
+            isMyTurn = false;
+            statusMessage = "Waiting for opponent...";
+        }else{
+            statusMessage = "Invalid Move!";
+        }
+        StateHasChanged();
+    }
+
+    private bool UpdateLocalGrid(int x, int y){
+        bool moveValid = game.Move((uint)x, (uint)y);
+        if (game.IsGameOver){
+            isGameOver = true;
+            winner = game.Winner == (uint)1 ? (mySymbol == Symbol.CROSS ? "CROSS" : "NOUGH") : (mySymbol == Symbol.CROSS ? "NOUGH" : "CROSS");
+        }
+        return moveValid;
+    }
+
+    private string GetCellValue(int x, int y){
+        if (game.WhoControlsCell((uint)x, (uint)y) == (uint)1) return mySymbol == Symbol.CROSS ? "X" : "O";
+        if (game.WhoControlsCell((uint)x, (uint)y) == (uint)2) return mySymbol == Symbol.CROSS ? "O" : "X";
+        return "";
+    }
+
+    public void Dispose(){
+        handler?.Dispose();
+    }
+}

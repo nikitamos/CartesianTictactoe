@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ServiceDefaults\MpadGame.ServiceDefaults.csproj" />
     <ProjectReference Include="..\Contracts\Contracts.csproj" />
+    <ProjectReference Include="..\GameLogic\GameLogic.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
