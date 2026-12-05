@@ -9,7 +9,7 @@ public record struct Result<TOk>(
     where TOk : class
 {
     public bool Success => Data is not null;
-    public TOk Unwrap() => Data ?? throw new InvalidOperationException("Response does not contain valid data");
+    public TOk Unwrap() => Data ?? throw new InvalidOperationException($"Response does not contain valid data: {ErrorMessage?.Message}");
     public ErrorMessage UnwrapErr() => ErrorMessage ?? throw new InvalidOperationException("Response does not contain valid error");
 }
 

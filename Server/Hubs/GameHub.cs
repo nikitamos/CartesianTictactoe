@@ -6,7 +6,7 @@ namespace Server.Hubs;
 
 public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IGameClient>, IGameHub
 {
-    public async Task<Result<GameCode>> CreateGame()
+    public async Task<Result<GameCode>> CreateAnyGame()
     {
         if (gameService.CreateOrJoinGame(Context.ConnectionId, out var game)) {
             if (game is null) {
@@ -19,6 +19,12 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
             logger.LogDebug("New game created");
             return Result.Ok(game.Code);
         }
+    }
+
+    public async Task<Result<GameCode>> CreateGame()
+    {
+        var code = gameService.CreateGameWithInvitation(Context.ConnectionId);
+        return Result.Ok(code);
     }
 
     async Task<Result<GameCode>> StartGame(IGame game)
