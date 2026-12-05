@@ -43,7 +43,7 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
 
     public async Task<Result> FindMatch()
     {
-        var result = await CreateGame();
+        var result = await CreateAnyGame();
         return result.Success ? Result.Ok() : Result.Err(result.UnwrapErr());
     }
 
