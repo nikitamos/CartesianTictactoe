@@ -1,5 +1,6 @@
 using Contracts;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.AspNetCore.SignalR;
 using Server;
 using Server.Hubs;
 using Server.Services;
@@ -9,7 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
 builder.Services.AddSingleton<IGameService, GameService>();
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(opts => opts.AddFilter<LoggingFilter>());
 builder.Services.AddResponseCompression(opts => {
     opts.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
         ["application/octet-stream"]);

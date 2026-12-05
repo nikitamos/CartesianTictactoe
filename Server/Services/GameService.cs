@@ -1,4 +1,5 @@
 using Contracts;
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 
@@ -6,14 +7,18 @@ namespace Server.Services;
 
 public class GameService : IGameService
 {
-    Dictionary<GameCode, Game> _games = [];
-    Dictionary<string, GameCode> _invitations = [];
-    Queue<Game> _pendingMatches = [];
-    public IGame CreateGame(string withJoinedUser)
+    public GameService()
+    {
+        Console.WriteLine("GameService created");
+    }
+    ConcurrentDictionary<GameCode, Game> _games = [];
+    ConcurrentDictionary<string, GameCode> _invitations = [];
+    ConcurrentQueue<Game> _pendingMatches = [];
+    public Game CreateGame(string withJoinedUser)
     {
         var code = new GameCode(null, Guid.NewGuid());
         var res = Game.CreateRandom(withJoinedUser, code).Item1;
-        _games.Add(code, res);
+        while (_games.TryAdd(code, res)) { }
         return res;
     }
 
@@ -29,7 +34,9 @@ public class GameService : IGameService
             }
             return true;
         }
-        outGame = CreateGame(user);
+        var res = CreateGame(user);
+        _pendingMatches.Enqueue(res);
+        outGame = res;
         return false;
     }
 
@@ -76,7 +83,7 @@ public class GameService : IGameService
     public GameCode CreateGameWithInvitation(string userId)
     {
         var code = CreateInvitationCode();
-        _games.Add(code, Game.CreateRandom(userId, code).Item1);
+        while (!_games.TryAdd(code, Game.CreateRandom(userId, code).Item1)) { }
         return code;
     }
 
@@ -85,7 +92,7 @@ public class GameService : IGameService
         var game = _games[code];
         game.Leave(userId);
         if (game.CanRemove()) {
-            _games.Remove(code);
+            _games.Remove(code, out var _);
         }
     }
 
@@ -96,10 +103,11 @@ public class GameService : IGameService
         public sealed record PlayerLeft(Symbol PlayerSymbol) : GameChange { }
     }
 
-    class Game : IGame
+    public class Game : IGame
     {
         private string? _noughts;
         private string? _crosses;
+        private Lock _lock = new();
         private GameState _state;
         public GameCode Code { get; }
 
@@ -121,22 +129,31 @@ public class GameService : IGameService
 
         public void Leave(string userId)
         {
-            if (userId == _noughts) {
-                _state = _state.Dispatch(new GameChange.PlayerLeft(Symbol.NOUGHT));
-                _noughts = null;
-            } else {
-                _state = _state.Dispatch(new GameChange.PlayerLeft(Symbol.CROSS));
-                _crosses = null;
+            lock (_lock) {
+                if (userId == _noughts) {
+                    _state = _state.Dispatch(new GameChange.PlayerLeft(Symbol.NOUGHT));
+                    _noughts = null;
+                } else {
+                    _state = _state.Dispatch(new GameChange.PlayerLeft(Symbol.CROSS));
+                    _crosses = null;
+                }
             }
         }
 
-        public bool CanRemove() => _noughts == null && _crosses == null;
+        public bool CanRemove()
+        {
+            lock (_lock) {
+                return _noughts == null && _crosses == null;
+            }
+        }
 
         public void JoinConnection(string connection)
         {
-            _noughts ??= connection;
-            _crosses ??= connection;
-            _state = _state.Dispatch(new GameChange.PlayerJoined(connection));
+            lock (_lock) {
+                _noughts ??= connection;
+                _crosses ??= connection;
+                _state = _state.Dispatch(new GameChange.PlayerJoined(connection));
+            }
         }
 
         public static (Game, Symbol) CreateRandom(string connection, GameCode code)
@@ -147,10 +164,13 @@ public class GameService : IGameService
 
         public bool Move(Symbol symbol, FieldCell cell, string client)
         {
-            if (symbol == Symbol.NOUGHT && client == _noughts || symbol == Symbol.CROSS && client == _crosses) {
-                _state = _state.Dispatch(new GameChange.PlayerMove(symbol, cell));
+            lock (_lock) {
+                if (symbol == Symbol.NOUGHT && client == _noughts || symbol == Symbol.CROSS && client == _crosses) {
+                    _state = _state.Dispatch(new GameChange.PlayerMove(symbol, cell));
+                    return true;
+                }
+                return false;
             }
-            return false;
         }
 
     }

@@ -4,16 +4,19 @@ using Server.Services;
 
 namespace Server.Hubs;
 
-public class GameHub(IGameService gameService) : Hub<IGameClient>, IGameHub
+public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IGameClient>, IGameHub
 {
     public async Task<Result<GameCode>> CreateGame()
     {
         if (gameService.CreateOrJoinGame(Context.ConnectionId, out var game)) {
             if (game is null) {
+                logger.LogWarning("Failed to join existing game");
                 return Result.Err<GameCode>(new ErrorMessage("Failed to join game"));
             }
+            logger.LogDebug("Starting game with two players");
             return await StartGame(game);
         } else {
+            logger.LogDebug("New game created");
             return Result.Ok(game.Code);
         }
     }
@@ -27,6 +30,7 @@ public class GameHub(IGameService gameService) : Hub<IGameClient>, IGameHub
 
         await Clients.Client(game.NoughtsConnection).GameCreated(game.Code, Symbol.NOUGHT);
         await Clients.Client(game.CrossesConnection).GameCreated(game.Code, Symbol.CROSS);
+        logger.LogDebug("clients notified");
         return Result.Ok(game.Code);
     }
 
@@ -61,12 +65,13 @@ public class GameHub(IGameService gameService) : Hub<IGameClient>, IGameHub
             await Opponent(game, move.Symbol).OpponentMoved(move);
             return Result.Ok();
         } else {
+            logger.LogWarning("Illegal move attempted");
             return Result.Err(new ErrorMessage("You can not perform this move"));
         }
     }
 
     IGameClient Cross(IGame game) => Clients.Client(game.CrossesConnection);
-    IGameClient Nought(IGame game) => Clients.Client(game.CrossesConnection);
+    IGameClient Nought(IGame game) => Clients.Client(game.NoughtsConnection);
     IGameClient Opponent(IGame game, Symbol s)
     => s switch {
         Symbol.CROSS => Nought(game),
