@@ -23,6 +23,7 @@
 
     @if (!inGame)
     {
+        
         <div class="lobby-container">
             <div class="action-buttons">
                 <button class="btn-primary" @onclick="FindMatch">Find Random Match</button>
@@ -30,6 +31,10 @@
             </div>
 
             <div class="join-section">
+                @if (createdPrivateGameAndWaitingForOpponenet)
+                {
+                    <p>Code: @gameCode?.InviteCode</p>
+                }
                 <input @bind="joinCode" placeholder="Enter Invitation Code" />
                 <button class="btn-join" @onclick="JoinGame">Join Game</button>
             </div>
@@ -105,6 +110,7 @@
     private GameCode? gameCode;
     private bool inGame = false;
     private bool isGameOver = false;
+    private bool createdPrivateGameAndWaitingForOpponenet = false;
     private string winner;
     private bool isMyTurn = false;
     
@@ -117,12 +123,26 @@
 
     protected override async Task OnInitializedAsync(){
         handler = Connection.Connection.Register<IGameClient>(this);
-        await Connection.Connection.StartAsync();
+        if (Connection.Connection.State == HubConnectionState.Disconnected){
+            await Connection.Connection.StartAsync();
+        }
     }
 
     private async Task FindMatch() => await Connection.Hub.FindMatch();
-    private async Task CreateGame() => await Connection.Hub.CreateGame();
-    private async Task JoinGame() => await Connection.Hub.JoinByInvitationCode(joinCode!);
+
+    private async Task CreateGame(){
+        Result<GameCode> result = await Connection.Hub.CreateGame();
+
+        if (result.Success){
+            gameCode = result.Unwrap(); 
+            createdPrivateGameAndWaitingForOpponenet = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task JoinGame(){
+        await Connection.Hub.JoinByInvitationCode(joinCode!);
+    }
 
     public Task GameCreated(GameCode code, Symbol ownSymbol){
         gameCode = code;
