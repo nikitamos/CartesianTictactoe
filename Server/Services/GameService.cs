@@ -20,8 +20,9 @@ public class GameService : IGameService
     ConcurrentQueue<Game> _pendingMatches = [];
     public Game CreateGame(string withJoinedUser)
     {
-        var code = new GameCode(null, Guid.NewGuid());
+        var code = CreateInvitationCode();
         var res = Game.CreateRandom(withJoinedUser, code).Item1;
+            
         while (_games.TryAdd(code, res)) { }
         return res;
     }
@@ -49,9 +50,12 @@ public class GameService : IGameService
         const string CODE_SYMBOLS = "0987654321ABCDEF";
         var guid = Guid.NewGuid();
 
+            Console.WriteLine("created guid: " + guid);
+
         while (true) {
             var code = RandomNumberGenerator.GetString(CODE_SYMBOLS, 4);
             var gameCode = new GameCode(code, guid);
+        
             if (_invitations.TryAdd(code, gameCode)) {
                 return gameCode;
             }
