@@ -63,7 +63,7 @@
                 }
             </div>
             
-            @if (isGameOver)
+            @if (isGameOver && winner != "")
             {
                 <div class="winner-announcement">
                     <span>@winner Wins!</span>
@@ -193,7 +193,7 @@
         Result<GameCode> result = await Connection.Hub.JoinByInvitationCode(joinCode!);
         if (!result.Success){
             joinCode = "";
-            await JS.InvokeVoidAsync("Alert", "GAme not found!");
+            await JS.InvokeVoidAsync("alert", "Game not found!");
         }
     }
 
