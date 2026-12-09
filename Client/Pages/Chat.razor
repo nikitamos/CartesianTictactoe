@@ -39,27 +39,24 @@
     private string? messageInput;
     IDisposable? handler;
 
-    protected override async Task OnInitializedAsync()
-    {
+    protected override async Task OnInitializedAsync(){
         handler = Connection.Connection.Register<IChatClient>(this);
-        await Connection.Connection.StartAsync();
+        if (Connection.Connection.State == HubConnectionState.Disconnected){
+            await Connection.Connection.StartAsync();
+        }
     }
 
-    private async Task Send()
-    {
+    private async Task Send(){
         await Connection.Hub.SendMessage(userInput ?? "", messageInput ?? "");
     }
 
-    public bool IsConnected =>
-        Connection.Connection?.State == HubConnectionState.Connected;
+    public bool IsConnected => Connection.Connection?.State == HubConnectionState.Connected;
 
-    public void Dispose()
-    {
+    public void Dispose(){
         handler?.Dispose();
     }
 
-    public Task ReceiveMessage(string user, string message)
-    {
+    public Task ReceiveMessage(string user, string message){
         var encodedMsg = $"{user}: {message}";
         messages.Add(encodedMsg);
         InvokeAsync(StateHasChanged);

@@ -6,6 +6,7 @@
 @using System.Reflection
 
 @inject HubConnectionPair<IGameHub> Connection
+@inject IJSRuntime JS
 
 @implements IDisposable
 @implements IGameClient
@@ -23,16 +24,24 @@
 
     @if (!inGame)
     {
+        
         <div class="lobby-container">
-            <div class="action-buttons">
+
+            @if (createdPrivateGameAndWaitingForOpponenet)
+            {
+                <p class="code-display">Code: @gameCode?.InviteCode</p>
+            }
+            else
+            {
                 <button class="btn-primary" @onclick="FindMatch">Find Random Match</button>
                 <button class="btn-secondary" @onclick="CreateGame">Create New Game</button>
-            </div>
 
-            <div class="join-section">
+                <hr>
+                <h3>or</h3>
+                
                 <input @bind="joinCode" placeholder="Enter Invitation Code" />
                 <button class="btn-join" @onclick="JoinGame">Join Game</button>
-            </div>
+            }
         </div>
     }
     else
@@ -60,17 +69,46 @@
                     <span>@winner Wins!</span>
                 </div>
             }
+
         </div>
+    }
+
+    @if (gameCode != null)
+    {
+        <button class="btn-primary" @onclick="LeaveGame">Leave Game</button>
     }
 </div>
 
 <style>
-    .game-container { max-width: 600px; margin: 0 auto; text-align: center; }
+    .lobby-container {
+        display: flex;
+        flex-direction: column;
+        max-width: 600px;
+        min-width: 100px;
+        width: 20vw;
+    }
+    .game-container { 
+        max-width: 600px; 
+        margin: 0 auto; 
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center; 
+    }
+    .code-display{
+        margin: 20px auto; 
+    }
+    .header-section {
+        margin-bottom: 40px;
+    }
+    input{
+        margin: 10px;
+    }
     .grid-9x9 {
         display: grid;
         grid-template-columns: repeat(9, 50px);
         grid-template-rows: repeat(9, 50px);
-        gap: 2px;
         border: 5px solid #333;
         margin: 20px auto;
         width: fit-content;
@@ -87,6 +125,22 @@
         background-color: #fff;
     }
     .cell:hover { background-color: #f0f0f0; }
+
+    .cell:nth-child(3n) {
+        border-right: 3px solid #9e9e9e;
+    }
+
+    .cell:nth-child(27n),
+    .cell:nth-child(27n - 1),
+    .cell:nth-child(27n - 2),
+    .cell:nth-child(27n - 3),
+    .cell:nth-child(27n - 4),
+    .cell:nth-child(27n - 5),
+    .cell:nth-child(27n - 6),
+    .cell:nth-child(27n - 7),
+    .cell:nth-child(27n - 8) {
+        border-bottom: 3px solid #9e9e9e;
+    }
 
     .winner-announcement {
         font-size: 2rem;
@@ -105,6 +159,7 @@
     private GameCode? gameCode;
     private bool inGame = false;
     private bool isGameOver = false;
+    private bool createdPrivateGameAndWaitingForOpponenet = false;
     private string winner;
     private bool isMyTurn = false;
     
@@ -117,12 +172,30 @@
 
     protected override async Task OnInitializedAsync(){
         handler = Connection.Connection.Register<IGameClient>(this);
-        await Connection.Connection.StartAsync();
+        if (Connection.Connection.State == HubConnectionState.Disconnected){
+            await Connection.Connection.StartAsync();
+        }
     }
 
     private async Task FindMatch() => await Connection.Hub.FindMatch();
-    private async Task CreateGame() => await Connection.Hub.CreateGame();
-    private async Task JoinGame() => await Connection.Hub.JoinByInvitationCode(joinCode!);
+
+    private async Task CreateGame(){
+        Result<GameCode> result = await Connection.Hub.CreateGame();
+
+        if (result.Success){
+            gameCode = result.Unwrap(); 
+            createdPrivateGameAndWaitingForOpponenet = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task JoinGame(){
+        Result<GameCode> result = await Connection.Hub.JoinByInvitationCode(joinCode!);
+        if (!result.Success){
+            joinCode = "";
+            await JS.InvokeVoidAsync("Alert", "GAme not found!");
+        }
+    }
 
     public Task GameCreated(GameCode code, Symbol ownSymbol){
         gameCode = code;
@@ -130,7 +203,7 @@
         inGame = true;
         isMyTurn = ownSymbol == Symbol.CROSS;
         game.SetTurn(isMyTurn ? (uint)1 : (uint)2);
-        statusMessage = "Game Started! Your turn.";
+        if (isMyTurn) statusMessage = "Game Started! Your turn.";
         StateHasChanged();
         return Task.CompletedTask;
     }
@@ -146,6 +219,7 @@
 
     public Task OpponentLeft(GameCode code){
         statusMessage = "Opponent left the game.";
+        isGameOver = true;
         StateHasChanged();
         return Task.CompletedTask;
     }
@@ -179,6 +253,18 @@
             winner = game.Winner == (uint)1 ? (mySymbol == Symbol.CROSS ? "CROSS" : "NOUGH") : (mySymbol == Symbol.CROSS ? "NOUGH" : "CROSS");
         }
         return moveValid;
+    }
+
+    private async Task LeaveGame(){
+        Connection.Hub.LeaveGame(gameCode);
+        joinCode = "";
+        gameCode = null;
+        inGame = false;
+        isGameOver = false;
+        createdPrivateGameAndWaitingForOpponenet = false;
+        winner = "";
+        game = new GameState();
+        StateHasChanged();
     }
 
     private string GetCellValue(int x, int y){
