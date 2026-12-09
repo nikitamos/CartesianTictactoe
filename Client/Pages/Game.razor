@@ -162,9 +162,9 @@
     private bool createdPrivateGameAndWaitingForOpponenet = false;
     private string winner;
     private bool isMyTurn = false;
-    
+
     private GameState game = new GameState();
-    
+
     private Symbol mySymbol;
     private string statusMessage = "Waiting for opponent...";
 
@@ -193,7 +193,7 @@
         Result<GameCode> result = await Connection.Hub.JoinByInvitationCode(joinCode!);
         if (!result.Success){
             joinCode = "";
-            await JS.InvokeVoidAsync("Alert", "GAme not found!");
+            await JS.InvokeVoidAsync("alert", "Game not found!");
         }
     }
 
@@ -210,7 +210,7 @@
 
     public Task OpponentMoved(Move move){
         UpdateLocalGrid(move.Cell.X, move.Cell.Y);
-        
+
         isMyTurn = true;
         statusMessage = "Your turn.";
         StateHasChanged();
@@ -220,6 +220,7 @@
     public Task OpponentLeft(GameCode code){
         statusMessage = "Opponent left the game.";
         isGameOver = true;
+        winner = mySymbol.ToString();
         StateHasChanged();
         return Task.CompletedTask;
     }
