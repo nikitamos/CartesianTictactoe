@@ -76,6 +76,7 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
     public override Task OnDisconnectedAsync(Exception? exception)
     {
         logger.LogDebug("disconnected");
+        gameService.Leave(Context.ConnectionId);
         return base.OnDisconnectedAsync(exception);
     }
 

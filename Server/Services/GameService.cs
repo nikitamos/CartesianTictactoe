@@ -99,6 +99,18 @@ public class GameService(ILogger<GameService> logger) : IGameService
             _games.Remove(code, out var _);
         }
     }
+    public void Leave(string userId)
+    {
+        if (GetGameCodeOfUser(userId, out var code)) {
+            Leave(userId, code);
+        }
+    }
+
+    bool GetGameCodeOfUser(string userId, [NotNullWhen(true)] out GameCode? code)
+    {
+        code = null;
+        return false;
+    }
 
     private abstract record GameChange
     {
