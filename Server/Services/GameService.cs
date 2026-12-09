@@ -9,12 +9,8 @@ using static Server.Exceptions.AppError;
 
 namespace Server.Services;
 
-public class GameService : IGameService
+public class GameService(ILogger<GameService> logger) : IGameService
 {
-    public GameService()
-    {
-        Console.WriteLine("GameService created");
-    }
     ConcurrentDictionary<GameCode, Game> _games = [];
     ConcurrentDictionary<string, GameCode> _invitations = [];
     ConcurrentQueue<Game> _pendingMatches = [];
@@ -46,6 +42,7 @@ public class GameService : IGameService
 
     GameCode CreateInvitationCode()
     {
+        logger.LogDebug("creating invitation code");
         const string CODE_SYMBOLS = "0987654321ABCDEF";
         var guid = Guid.NewGuid();
 
@@ -53,6 +50,7 @@ public class GameService : IGameService
             var code = RandomNumberGenerator.GetString(CODE_SYMBOLS, 4);
             var gameCode = new GameCode(code, guid);
             if (_invitations.TryAdd(code, gameCode)) {
+                logger.LogDebug("invitation code created: {code}", gameCode);
                 return gameCode;
             }
         }
@@ -86,8 +84,10 @@ public class GameService : IGameService
 
     public GameCode CreateGameWithInvitation(string userId)
     {
+
         var code = CreateInvitationCode();
         while (!_games.TryAdd(code, Game.CreateRandom(userId, code).Item1)) { }
+        logger.LogDebug("Game with invitation code `{code}` added to the pool", code.InviteCode);
         return code;
     }
 

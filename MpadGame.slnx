@@ -6,4 +6,5 @@
   </Folder>
   <Project Path="AppHost/AppHost.csproj" />
   <Project Path="Contracts/Contracts.csproj" />
+  <Project Path="TestClient/TestClient.csproj" />
 </Solution>
