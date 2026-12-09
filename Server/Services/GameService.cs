@@ -11,11 +11,13 @@ namespace Server.Services;
 
 public class GameService(ILogger<GameService> logger) : IGameService
 {
+    ConcurrentDictionary<string, GameCode> _userGames = [];
     ConcurrentDictionary<GameCode, Game> _games = [];
     ConcurrentDictionary<string, GameCode> _invitations = [];
     ConcurrentQueue<Game> _pendingMatches = [];
     public Game CreateGame(string withJoinedUser)
     {
+
         var code = new GameCode(null, Guid.NewGuid());
         var res = Game.CreateRandom(withJoinedUser, code).Item1;
         while (_games.TryAdd(code, res)) { }
@@ -24,9 +26,13 @@ public class GameService(ILogger<GameService> logger) : IGameService
 
     public bool CreateOrJoinGame(string user, [NotNullWhen(false)] out IGame? outGame)
     {
+        if (_userGames.ContainsKey(user)) {
+            throw new AccessViolation(AccessViolation.Kind.DoubleSession);
+        }
         if (_pendingMatches.TryDequeue(out var game)) {
             try {
                 game.JoinConnection(user);
+                _userGames.TryAdd(user, game.Code);
                 outGame = game;
             } catch (Exception) {
                 _pendingMatches.Enqueue(game);
@@ -35,6 +41,7 @@ public class GameService(ILogger<GameService> logger) : IGameService
             return true;
         }
         var res = CreateGame(user);
+        _userGames.TryAdd(user, res.Code);
         _pendingMatches.Enqueue(res);
         outGame = res;
         return false;
@@ -67,16 +74,17 @@ public class GameService(ILogger<GameService> logger) : IGameService
     public IGame JoinByInvitation(string invitationCode, string connection)
     {
         var code = GameCodeByInvitation(invitationCode) ?? throw new AccessViolation(AccessViolation.Kind.InvalidInvitationCode);
-        var game = _games[code];
-        game.JoinConnection(connection);
-        return game;
+        return JoinGame(code, connection);
     }
 
     public IGame GetGame(GameCode code)
         => _games[code];
 
+
     public IGame JoinGame(GameCode code, string connection)
     {
+        if (_userGames.ContainsKey(connection))
+            throw new AppError.AccessViolation(AccessViolation.Kind.DoubleSession);
         var game = _games[code];
         game.JoinConnection(connection);
         return game;
@@ -95,21 +103,24 @@ public class GameService(ILogger<GameService> logger) : IGameService
     {
         var game = _games[code];
         game.Leave(userId);
+
+        if (_userGames.Remove(userId, out var code2)) {
+            if (code != code2) {
+                logger.LogError("User requested to leave the game {gameCode}, but its code {userCode} does not correspond to the code of actual game played by the user.", code.GameId, code2.GameId);
+            }
+        }
+
         if (game.CanRemove()) {
             _games.Remove(code, out var _);
         }
     }
-    public void Leave(string userId)
+    public GameCode? Leave(string userId)
     {
-        if (GetGameCodeOfUser(userId, out var code)) {
+        if (_userGames.TryGetValue(userId, out var code)) {
             Leave(userId, code);
+            return code;
         }
-    }
-
-    bool GetGameCodeOfUser(string userId, [NotNullWhen(true)] out GameCode? code)
-    {
-        code = null;
-        return false;
+        return null;
     }
 
     private abstract record GameChange

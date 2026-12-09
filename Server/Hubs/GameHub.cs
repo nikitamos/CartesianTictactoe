@@ -2,6 +2,7 @@ using Contracts;
 using Microsoft.AspNetCore.SignalR;
 using Server.Services;
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 
 namespace Server.Hubs;
 
@@ -53,10 +54,11 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
         return await StartGame(game);
     }
 
-    public Task<Result> LeaveGame(GameCode code)
+    public async Task<Result> LeaveGame(GameCode code)
     {
         gameService.Leave(Context.ConnectionId, code);
-        return Task.FromResult(Result.Ok());
+        await NotifyGameLeft(code, Context.ConnectionId);
+        return Result.Ok();
     }
 
     public async Task<Result> Move(Move move)
@@ -73,11 +75,25 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
             return Result.Err(new ErrorMessage("You can not perform this move"));
         }
     }
-    public override Task OnDisconnectedAsync(Exception? exception)
+
+    /// <summary>
+    /// Removes the player <paramref name="connectionId"/> from the group
+    /// and notifies the opponent that they have left.
+    /// </summary>
+    public async Task NotifyGameLeft(GameCode code, string connectionId)
+    {
+        var group = code.GameId.ToString();
+        await Groups.RemoveFromGroupAsync(connectionId, group);
+        await Clients.Group(group).OpponentLeft(code);
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
     {
         logger.LogDebug("disconnected");
-        gameService.Leave(Context.ConnectionId);
-        return base.OnDisconnectedAsync(exception);
+        if (gameService.Leave(Context.ConnectionId) is { } code) {
+            await NotifyGameLeft(code, Context.ConnectionId);
+        }
+        await base.OnDisconnectedAsync(exception);
     }
 
 
