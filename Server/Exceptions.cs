@@ -37,12 +37,14 @@ public abstract record AppError
         {
             Unknown = 0,
             MoveImpersonation,
-            InvalidInvitationCode
+            InvalidInvitationCode,
+            DoubleSession
         }
         protected override ErrorMessage GetErrorMessage()
             => new(Violation switch {
                 Kind.MoveImpersonation => "Attempt to perform opponent's turn",
                 Kind.InvalidInvitationCode => "Invalid invitation code",
+                Kind.DoubleSession => "Only one game session is allowed per connection",
                 _ => "Access violation"
             });
 
