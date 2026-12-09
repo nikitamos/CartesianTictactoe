@@ -1,12 +1,13 @@
 using Contracts;
 using Microsoft.AspNetCore.SignalR;
 using Server.Services;
+using System.ComponentModel.DataAnnotations;
 
 namespace Server.Hubs;
 
 public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IGameClient>, IGameHub
 {
-    public async Task<Result<GameCode>> CreateGame()
+    public async Task<Result<GameCode>> CreateAnyGame()
     {
         if (gameService.CreateOrJoinGame(Context.ConnectionId, out var game)) {
             if (game is null) {
@@ -19,6 +20,12 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
             logger.LogDebug("New game created");
             return Result.Ok(game.Code);
         }
+    }
+
+    public async Task<Result<GameCode>> CreateGame()
+    {
+        var code = gameService.CreateGameWithInvitation(Context.ConnectionId);
+        return Result.Ok(code);
     }
 
     async Task<Result<GameCode>> StartGame(IGame game)
@@ -36,18 +43,13 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
 
     public async Task<Result> FindMatch()
     {
-        var result = await CreateGame();
+        var result = await CreateAnyGame();
         return result.Success ? Result.Ok() : Result.Err(result.UnwrapErr());
     }
 
     public async Task<Result<GameCode>> JoinByInvitationCode(string invitationCode)
     {
         var game = gameService.JoinByInvitation(invitationCode, Context.ConnectionId);
-        // var code = gameService.GameCodeByInvitation(invitationCode);
-        // if (code is null) {
-        //     return Result.Err<GameCode>(new ErrorMessage(""));
-        // }
-        // var game = gameService.JoinGame(code.GameId, Context.ConnectionId);
         return await StartGame(game);
     }
 
@@ -59,7 +61,9 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
 
     public async Task<Result> Move(Move move)
     {
-        // TODO: verify that move is valid
+        if (int.Min(move.Cell.Y, move.Cell.X) < 0 || int.Max(move.Cell.X, move.Cell.Y) > 8) {
+            return Result.Err(new ErrorMessage("Invalid move"));
+        }
         IGame? game = gameService.GetGame(move.Game);
         if (game.Move(move.Symbol, move.Cell, Context.ConnectionId)) {
             await Opponent(game, move.Symbol).OpponentMoved(move);
@@ -69,6 +73,12 @@ public class GameHub(IGameService gameService, ILogger<GameHub> logger) : Hub<IG
             return Result.Err(new ErrorMessage("You can not perform this move"));
         }
     }
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        logger.LogDebug("disconnected");
+        return base.OnDisconnectedAsync(exception);
+    }
+
 
     IGameClient Cross(IGame game) => Clients.Client(game.CrossesConnection);
     IGameClient Nought(IGame game) => Clients.Client(game.NoughtsConnection);
